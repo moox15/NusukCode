@@ -19,19 +19,19 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
         self._lock = threading.Lock()
 
     @staticmethod
-    def _policy(method: str, path: str) -> tuple[int, int] | None:
+    def _policy(method: str, path: str) -> tuple[int, int, str] | None:
         if method == "GET" and path == "/api/v1/codes/rotate":
-            return (60, 60)
+            return (60, 60, "rotate")
         if method == "POST" and path == "/api/v1/codes":
-            return (5, 3600)
+            return (5, 3600, "submit")
         if method == "POST" and path == "/api/v1/codes/bulk":
-            return (3, 3600)
+            return (3, 3600, "bulk-submit")
         if method == "POST" and path.endswith("/reports") and path.startswith("/api/v1/codes/"):
-            return (5, 3600)
+            return (5, 3600, "report")
         if method == "POST" and path.endswith("/copy") and path.startswith("/api/v1/codes/"):
-            return (60, 60)
+            return (60, 60, "copy")
         if path.startswith("/api/v1/admin"):
-            return (60, 60)
+            return (60, 60, "admin")
         return None
 
     async def dispatch(self, request: Request, call_next):
@@ -39,10 +39,10 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
         if policy is None:
             return await call_next(request)
 
-        limit, window_seconds = policy
+        limit, window_seconds, bucket = policy
         # Use the socket peer address. Do not trust arbitrary X-Forwarded-For headers.
         client_ip = request.client.host if request.client else "unknown"
-        bucket_key = (client_ip, f"{request.method}:{request.url.path}")
+        bucket_key = (client_ip, bucket)
         now = time.monotonic()
 
         with self._lock:
