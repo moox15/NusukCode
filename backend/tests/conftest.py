@@ -12,7 +12,7 @@ from app.main import app
 
 @pytest.fixture()
 def client(monkeypatch):
-    os.environ["ADMIN_API_KEY"] = "test-admin-secret"
+    monkeypatch.setenv("ADMIN_API_KEY", "test-admin-secret")
     engine = create_engine(
         "sqlite://",
         connect_args={"check_same_thread": False},
@@ -34,7 +34,6 @@ def client(monkeypatch):
     app.dependency_overrides.clear()
     Base.metadata.drop_all(bind=engine)
     engine.dispose()
-    monkeypatch.delenv("ADMIN_API_KEY", raising=False)
 
 
 @pytest.fixture()
