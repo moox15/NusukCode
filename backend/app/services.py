@@ -8,7 +8,7 @@ from .models import Code, CodeEvent
 CODE_PATTERN = re.compile(r"^NG-[A-Za-z0-9]{8}$")
 
 def normalize_code(value: str) -> str:
-    return re.sub(r"\\s+", "", value).upper()
+    return re.sub(r"\s+", "", value).upper()
 
 def validate_code(value: str) -> bool:
     return bool(CODE_PATTERN.fullmatch(value.strip()))
