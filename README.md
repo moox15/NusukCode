@@ -23,6 +23,7 @@ python -m venv .venv
 # macOS/Linux:
 # source .venv/bin/activate
 pip install -r requirements.txt
+alembic upgrade head
 uvicorn app.main:app --reload
 ```
 
@@ -77,7 +78,27 @@ It inserts the code as `pending`, not as a live/approved code.
 
 The MVP now includes per-IP in-memory rate limits: rotation 60/minute, single submissions 5/hour, bulk submissions 3/hour, reports 5/hour, copy events 60/minute, and admin endpoints 60/minute. The bulk endpoint accepts at most 50 extracted codes per request, and visitor identifiers are format-checked before hashing.
 
-These limits are process-local and reset when the API restarts. They are suitable as a first MVP guard, not a substitute for a shared Redis-backed limiter in multi-worker or multi-instance production. Before public launch, add Redis-backed limits, CAPTCHA or risk-based challenges, Alembic migrations, visitor-history opt-out controls, automated tests, production PostgreSQL credentials, monitoring, and deployment configuration. Do not expose database or admin operations without authentication.
+These limits are process-local and reset when the API restarts. They are suitable as a first MVP guard, not a substitute for a shared Redis-backed limiter in multi-worker or multi-instance production. Before public launch, add Redis-backed limits, CAPTCHA or risk-based challenges, visitor-history opt-out controls, production PostgreSQL credentials, monitoring, and deployment configuration. Alembic migrations and an initial automated API test suite are included, but must be run and verified in your environment. Do not expose database or admin operations without authentication.
+
+## Database migrations
+
+Apply the schema from the backend directory:
+
+```bash
+alembic upgrade head
+```
+
+After changing SQLAlchemy models, generate a migration with `alembic revision --autogenerate -m "describe change"` and review it before applying. Set `DATABASE_URL` to target PostgreSQL or another supported SQLAlchemy database. The application no longer creates tables automatically at startup.
+
+## Automated tests
+
+From the backend directory, install requirements and run:
+
+```bash
+pytest
+```
+
+The initial suite covers code submission and duplicates, bulk extraction and limits, visitor-aware rotation, visitor ID validation, report deduplication, and admin authentication/approval. Tests use an isolated in-memory SQLite database. They are committed but have not yet been executed in this environment.
 
 ## License
 
