@@ -1,5 +1,5 @@
 from datetime import datetime, timezone
-from sqlalchemy import DateTime, ForeignKey, Integer, String, Text, UniqueConstraint
+from sqlalchemy import DateTime, ForeignKey, Index, Integer, String, Text, UniqueConstraint, text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from .database import Base
 
@@ -23,6 +23,16 @@ class Code(Base):
 
 class CodeEvent(Base):
     __tablename__ = "code_events"
+    __table_args__ = (
+        Index(
+            "uq_code_events_report_visitor",
+            "code_id",
+            "visitor_key",
+            unique=True,
+            sqlite_where=text("event_type = 'report' AND visitor_key IS NOT NULL"),
+            postgresql_where=text("event_type = 'report' AND visitor_key IS NOT NULL"),
+        ),
+    )
     id: Mapped[int] = mapped_column(primary_key=True)
     code_id: Mapped[int] = mapped_column(ForeignKey("codes.id"), index=True)
     event_type: Mapped[str] = mapped_column(String(24), index=True)
