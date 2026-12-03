@@ -18,6 +18,10 @@ export default function App() {
   const [reports, setReports] = useState<Report[]>([]);
   const [adminError, setAdminError] = useState("");
   const [adminBusy, setAdminBusy] = useState(false);
+  const [submissionText, setSubmissionText] = useState("");
+  const [submissionBusy, setSubmissionBusy] = useState(false);
+  const [submissionMessage, setSubmissionMessage] = useState("");
+
 
   async function nextCode() {
     setLoading(true);
@@ -38,6 +42,26 @@ export default function App() {
       try { await fetch(`${API}/codes/${code.id}/copy`, { method: "POST" }); } catch { /* analytics is best effort */ }
       setNotice("Copied! Good luck with your code.");
     } catch { setNotice("Clipboard access is unavailable in this browser."); }
+  }
+
+
+  async function submitCodes(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setSubmissionBusy(true);
+    setSubmissionMessage("");
+    try {
+      const response = await fetch(`${API}/codes/bulk`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text: submissionText })
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.detail || "Could not submit codes.");
+      setSubmissionMessage(`Found ${data.found} · Submitted ${data.accepted} for review · Duplicates ${data.duplicates} · Invalid ${data.invalid}`);
+      setSubmissionText("");
+    } catch (error) {
+      setSubmissionMessage(error instanceof Error ? error.message : "Submission failed.");
+    } finally { setSubmissionBusy(false); }
   }
 
   async function adminRequest(path: string, init: RequestInit = {}) {
@@ -101,6 +125,12 @@ export default function App() {
       <div className="eyebrow"><Sparkles size={15} /> SHARE · DISCOVER · HELP EACH OTHER</div>
       <h1>Good codes.<br /><em>Good community.</em></h1>
       <p className="intro">Discover community-shared NG codes, contribute yours, and help keep the list useful for everyone.</p>
+      <form className="submit-card" onSubmit={submitCodes}>
+        <div className="submit-heading"><div><h3>Share your codes</h3><p>Paste one code or a whole message. We’ll extract NG codes automatically.</p></div><span className="submit-icon"><Sparkles size={18} /></span></div>
+        <textarea value={submissionText} onChange={(event) => setSubmissionText(event.target.value)} placeholder={"Paste text here...\nExample: My code is NG-Ab12Cd34"} maxLength={10000} required />
+        <div className="submit-bottom"><small>Each code is checked for format and duplicates, then sent for admin review.</small><button className="primary" disabled={submissionBusy || !submissionText.trim()}>{submissionBusy ? "Submitting..." : "Submit codes"} <ArrowRight size={15} /></button></div>
+        {submissionMessage && <p className="submit-message" role="status">{submissionMessage}</p>}
+      </form>
       <div className="code-card">
         <div className="card-top"><span>YOUR FEATURED CODE</span><span className="live"><span className="dot" /> COMMUNITY PICK</span></div>
         <div className="code-value">{code?.code || "NG-••••••••"}</div>
