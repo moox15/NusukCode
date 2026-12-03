@@ -38,7 +38,7 @@ def submit_code(payload: CodeCreate, db: Session = Depends(get_db)):
 @router.post("/codes/bulk", response_model=CodeBulkResult, status_code=status.HTTP_201_CREATED)
 def submit_codes_bulk(payload: CodeBulkCreate, db: Session = Depends(get_db)):
     # Extract exact NG-XXXXXXXX tokens from pasted messages or lists.
-    matches = re.findall(r"(?i)NG-[A-Z0-9]{8}", payload.text)
+    matches = re.findall(r"(?i)NG-[A-Z0-9]+", payload.text)
     unique: dict[str, str] = {}
     invalid = 0
     for raw in matches:
