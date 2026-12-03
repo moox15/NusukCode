@@ -28,3 +28,15 @@ class AdminCodeStatus(BaseModel):
 
 class AdminReportStatus(BaseModel):
     status: Literal["reviewed", "dismissed"]
+
+ 
+class CodeBulkCreate(BaseModel):
+    text: str = Field(min_length=1, max_length=10000)
+    owner_label: str | None = Field(default=None, max_length=120)
+
+class CodeBulkResult(BaseModel):
+    found: int
+    accepted: int
+    duplicates: int
+    invalid: int
+    submitted: list[CodeOut]
