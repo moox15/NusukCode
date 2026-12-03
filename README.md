@@ -47,7 +47,8 @@ The Vite development server prints its local URL (normally `http://localhost:517
 | GET | `/health` | Health check |
 | GET | `/api/v1/codes` | List active codes |
 | GET | `/api/v1/codes/rotate` | Select a fairly rotated active code |
-| POST | `/api/v1/codes` | Submit one code for review |\n| POST | `/api/v1/codes/bulk` | Extract and submit multiple codes from pasted text |
+| POST | `/api/v1/codes` | Submit one code for review |
+| POST | `/api/v1/codes/bulk` | Extract and submit multiple codes from pasted text |
 | POST | `/api/v1/codes/{id}/copy` | Record a copy event |
 | POST | `/api/v1/codes/{id}/reports` | Report an active code |
 
@@ -55,7 +56,10 @@ The Vite development server prints its local URL (normally `http://localhost:517
 
 - New submissions are saved as `pending`; they are not publicly distributed automatically.
 - Only codes with `active` status are returned to visitors.
-- Rotation favors codes with fewer recorded impressions and randomizes among a small low-exposure band.\n- When the browser sends an `X-Visitor-ID`, the API hashes it before storage and prefers codes that visitor has not previously seen or copied. If all active codes have been seen, rotation falls back to the full active pool.\n- The browser keeps a random visitor identifier in local storage; it is not an account identity. Clearing browser storage resets this history.\n- A visitor cannot submit repeated reports for the same code using the same browser identifier.
+- Rotation favors codes with fewer recorded impressions and randomizes among a small low-exposure band.
+- When the browser sends an `X-Visitor-ID`, the API hashes it before storage and prefers codes that visitor has not previously seen or copied. If all active codes have been seen, rotation falls back to the full active pool.
+- The browser keeps a random visitor identifier in local storage; it is not an account identity. Clearing browser storage resets this history.
+- A visitor cannot submit repeated reports for the same code using the same browser identifier.
 - Views, copies, and reports are separate events. A copy is not proof of successful redemption.
 - A unique normalized-code constraint prevents duplicate submissions.
 
