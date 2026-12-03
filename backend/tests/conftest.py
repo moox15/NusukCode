@@ -36,4 +36,4 @@ def client(monkeypatch):
 
 @pytest.fixture()
 def admin_headers():
-    return {"Authorization": "Bearer test-admin-secret"}
+    return {"Authorization": "Bearer test-admin-secret-long-enough-123456789"}
