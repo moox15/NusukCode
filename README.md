@@ -71,7 +71,9 @@ It inserts the code as `pending`, not as a live/approved code.
 
 ## Production checklist
 
-Before public launch, add rate limiting and broader abuse controls, Alembic migrations, visitor-history opt-out controls, automated tests, production PostgreSQL credentials, monitoring, and deployment configuration. Do not expose database or admin operations without authentication.
+The MVP now includes per-IP in-memory rate limits: rotation 60/minute, single submissions 5/hour, bulk submissions 3/hour, reports 5/hour, copy events 60/minute, and admin endpoints 60/minute. The bulk endpoint accepts at most 50 extracted codes per request, and visitor identifiers are format-checked before hashing.
+
+These limits are process-local and reset when the API restarts. They are suitable as a first MVP guard, not a substitute for a shared Redis-backed limiter in multi-worker or multi-instance production. Before public launch, add Redis-backed limits, CAPTCHA or risk-based challenges, Alembic migrations, visitor-history opt-out controls, automated tests, production PostgreSQL credentials, monitoring, and deployment configuration. Do not expose database or admin operations without authentication.
 
 ## License
 
