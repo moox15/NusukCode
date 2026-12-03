@@ -5,7 +5,8 @@ from sqlalchemy.orm import Session
 from .database import get_db
 from .models import Code, CodeEvent, Report
 from .schemas import CodeCreate, CodeOut, CodeBulkCreate, CodeBulkResult, EventOut, ReportCreate
-from .services import choose_fair_code, normalize_code, validate_code\nimport re
+from .services import choose_fair_code, normalize_code, validate_code
+import re
 
 router = APIRouter(prefix="/api/v1", tags=["codes"])
 
