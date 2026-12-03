@@ -2,6 +2,7 @@ import hashlib
 import re
 from fastapi import APIRouter, Depends, Header, HTTPException, status
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from .database import get_db
 from .models import Code, CodeEvent, Report
@@ -35,7 +36,11 @@ def submit_code(payload: CodeCreate, db: Session = Depends(get_db)):
         raise HTTPException(409, "This code has already been submitted.")
     item = Code(code=value, normalized_code=normalized, owner_label=payload.owner_label, status="pending")
     db.add(item)
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(409, "This code has already been submitted.")
     db.refresh(item)
     return item
 
@@ -68,7 +73,11 @@ def submit_codes_bulk(payload: CodeBulkCreate, db: Session = Depends(get_db)):
         db.add(item)
         submitted.append(item)
 
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(409, "One or more codes were submitted concurrently. Please retry the batch.")
     for item in submitted:
         db.refresh(item)
     return CodeBulkResult(
@@ -104,5 +113,9 @@ def report_code(code_id: int, payload: ReportCreate, x_visitor_id: str | None = 
     db.add(Report(code_id=code_id, reason=payload.reason.strip()))
     item.report_count += 1
     db.add(CodeEvent(code_id=code_id, event_type="report", visitor_key=visitor_key))
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(409, "You have already reported this code.")
     return EventOut(ok=True, message="Report submitted for review.")
