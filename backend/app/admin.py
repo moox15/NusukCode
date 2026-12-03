@@ -14,8 +14,8 @@ bearer = HTTPBearer(auto_error=False)
 
 def require_admin(credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> None:
     expected = os.getenv("ADMIN_API_KEY", "")
-    if not expected:
-        raise HTTPException(status_code=503, detail="Admin access is not configured.")
+    if len(expected) < 32:
+        raise HTTPException(status_code=503, detail="Admin access is not configured securely. Set ADMIN_API_KEY to a random secret of at least 32 characters.")
     if credentials is None or not secrets.compare_digest(credentials.credentials, expected):
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid admin credentials.")
 
