@@ -36,6 +36,8 @@ jobs:
         run: alembic upgrade head
       - name: Run API tests
         run: pytest
+      - name: Build production Docker image
+        run: docker build -t nusukcode-api .
 
 
   postgres-migrations:
@@ -91,3 +93,18 @@ jobs:
         run: npm install
       - name: Build frontend
         run: npm run build
+
+
+  render-blueprint-validation:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install YAML schema validator
+        run: pip install check-jsonschema
+      - name: Validate Render Blueprint
+        run: check-jsonschema --schemafile https://render.com/schema/render.yaml.json render.yaml
