@@ -5,6 +5,22 @@ type Code = { id: number; code: string; shown_count: number; copy_count: number;
 type Report = { id: number; code_id: number; code: string; reason: string; status: string; created_at: string };
 type Stats = { total_codes: number; pending_codes: number; active_codes: number; rejected_codes: number; open_reports: number; total_copies: number; total_views: number };
 const API = import.meta.env.VITE_API_URL || "http://127.0.0.1:8000/api/v1";
+let fallbackVisitorId = "";
+function getVisitorId() {
+  try {
+    let id = localStorage.getItem("nusukcode_visitor");
+    if (!id) {
+      id = typeof crypto !== "undefined" && "randomUUID" in crypto
+        ? crypto.randomUUID()
+        : `visitor-${Math.random().toString(36).slice(2)}-${Date.now()}`;
+      localStorage.setItem("nusukcode_visitor", id);
+    }
+    return id;
+  } catch {
+    if (!fallbackVisitorId) fallbackVisitorId = `visitor-${Math.random().toString(36).slice(2)}`;
+    return fallbackVisitorId;
+  }
+}
 
 export default function App() {
   const [view, setView] = useState<"home" | "admin">("home");
@@ -21,12 +37,15 @@ export default function App() {
   const [submissionText, setSubmissionText] = useState("");
   const [submissionBusy, setSubmissionBusy] = useState(false);
   const [submissionMessage, setSubmissionMessage] = useState("");
+  const [reportReason, setReportReason] = useState("Code does not work");
+  const [reportMessage, setReportMessage] = useState("");
+  const [reportBusy, setReportBusy] = useState(false);
 
 
   async function nextCode() {
     setLoading(true);
     try {
-      const response = await fetch(`${API}/codes/rotate`);
+      const response = await fetch(`${API}/codes/rotate`, { headers: { "X-Visitor-ID": getVisitorId() } });
       if (!response.ok) throw new Error("API request failed");
       const data = await response.json();
       setCode(data);
@@ -39,11 +58,30 @@ export default function App() {
     if (!code) return;
     try {
       await navigator.clipboard.writeText(code.code);
-      try { await fetch(`${API}/codes/${code.id}/copy`, { method: "POST" }); } catch { /* analytics is best effort */ }
+      try { await fetch(`${API}/codes/${code.id}/copy`, { method: "POST", headers: { "X-Visitor-ID": getVisitorId() } }); } catch { /* analytics is best effort */ }
       setNotice("Copied! Good luck with your code.");
     } catch { setNotice("Clipboard access is unavailable in this browser."); }
   }
 
+
+
+  async function reportCurrentCode() {
+    if (!code) return;
+    setReportBusy(true);
+    setReportMessage("");
+    try {
+      const response = await fetch(`${API}/codes/${code.id}/reports`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-Visitor-ID": getVisitorId() },
+        body: JSON.stringify({ reason: reportReason })
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.detail || "Could not submit report.");
+      setReportMessage("Thanks. Your report has been sent for review.");
+    } catch (error) {
+      setReportMessage(error instanceof Error ? error.message : "Report failed.");
+    } finally { setReportBusy(false); }
+  }
 
   async function submitCodes(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -141,6 +179,19 @@ export default function App() {
         </div>
         <div className="card-foot"><span><ShieldCheck size={15} /> Community reviewed</span><span>{code ? `${code.shown_count} views` : "Fair rotation"}</span></div>
       </div>
+      <form className="report-card" onSubmit={(event) => { event.preventDefault(); void reportCurrentCode(); }}>
+        <div className="report-copy"><Flag size={17} /><div><strong>Something wrong with this code?</strong><span>Let us know so the team can review it.</span></div></div>
+        <div className="report-controls">
+          <select value={reportReason} onChange={(event) => setReportReason(event.target.value)}>
+            <option>Code does not work</option>
+            <option>Code has expired</option>
+            <option>Incorrect or misleading code</option>
+            <option>Other issue</option>
+          </select>
+          <button className="report-button" disabled={!code || reportBusy}>{reportBusy ? "Sending..." : "Report code"}</button>
+        </div>
+        {reportMessage && <p className="report-message" role="status">{reportMessage}</p>}
+      </form>
       <div className="trust"><span><ShieldCheck size={17} /> Fair rotation</span><span><Sparkles size={17} /> Community powered</span><span>Olive & cream, made simple</span></div>
     </section> : <section className="admin-shell">
       <div className="admin-heading">
