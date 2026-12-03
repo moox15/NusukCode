@@ -1,4 +1,5 @@
 from datetime import datetime
+from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 class CodeCreate(BaseModel):
@@ -21,3 +22,9 @@ class ReportCreate(BaseModel):
 class EventOut(BaseModel):
     ok: bool
     message: str
+
+class AdminCodeStatus(BaseModel):
+    status: Literal["active", "rejected", "disabled"]
+
+class AdminReportStatus(BaseModel):
+    status: Literal["reviewed", "dismissed"]
