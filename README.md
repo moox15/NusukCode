@@ -80,7 +80,7 @@ The MVP now includes per-IP in-memory rate limits: rotation 60/minute, single su
 
 These limits are process-local and reset when the API restarts. They are suitable as a first MVP guard, not a substitute for a shared Redis-backed limiter in multi-worker or multi-instance production. Before public launch, add Redis-backed limits, CAPTCHA or risk-based challenges, visitor-history opt-out controls, production PostgreSQL credentials, monitoring, and deployment configuration. Alembic migrations and an initial automated API test suite are included, but must be run and verified in your environment. Do not expose database or admin operations without authentication.
 
-## Database migrations
+## Production infrastructure\n\n- Redis: set `REDIS_URL` (for example `redis://localhost:6379/0`) to enable shared rate limits. Keep Redis private and use TLS/authentication with a managed Redis service in production.\n- PostgreSQL: set `DATABASE_URL` to the production PostgreSQL DSN and apply migrations before starting the API. GitHub Actions validates migrations against both SQLite and PostgreSQL 16.\n- Admin audit: code/report status changes are recorded in `admin_audit_logs`; protect audit access with the same admin bearer authentication.\n\n## Database migrations
 
 Apply the schema from the backend directory:
 
@@ -107,7 +107,7 @@ MIT
 
 ## Admin API (v0.2)
 
-Admin endpoints require an HTTP Bearer token matching the `ADMIN_API_KEY` environment variable. Configure a unique cryptographically random secret of at least 32 characters in your local or hosting environment; shorter values are rejected with HTTP 503. Do not commit the real secret.
+Admin endpoints require an HTTP Bearer token matching the `ADMIN_API_KEY` environment variable. Configure a unique cryptographically random secret of at least 32 characters in your local or hosting environment; shorter values are rejected with HTTP 503. Do not commit the real secret. Changes to code and report statuses are written to the `admin_audit_logs` table with action, target, previous/new status, request peer IP, and timestamp. Retrieve the latest records through `GET /api/v1/admin/audit-logs` (maximum 200 per request).
 
 | Method | Endpoint | Purpose |
 |---|---|---|
