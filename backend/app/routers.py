@@ -34,7 +34,7 @@ def submit_code(payload: CodeCreate, db: Session = Depends(get_db)):
     normalized = normalize_code(value)
     if db.scalar(select(Code).where(Code.normalized_code == normalized)):
         raise HTTPException(409, "This code has already been submitted.")
-    item = Code(code=value, normalized_code=normalized, owner_label=payload.owner_label, status="pending")
+    item = Code(code=value, normalized_code=normalized, owner_label=payload.owner_label, status="active")
     db.add(item)
     try:
         db.commit()
@@ -69,7 +69,7 @@ def submit_codes_bulk(payload: CodeBulkCreate, db: Session = Depends(get_db)):
         if exists:
             duplicates += 1
             continue
-        item = Code(code=raw, normalized_code=normalized, owner_label=payload.owner_label, status="pending")
+        item = Code(code=raw, normalized_code=normalized, owner_label=payload.owner_label, status="active")
         db.add(item)
         submitted.append(item)
 
