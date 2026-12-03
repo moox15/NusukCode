@@ -14,8 +14,8 @@ def visitor_hash(value: str | None) -> str | None:
     return hashlib.sha256(value.encode()).hexdigest() if value else None
 
 @router.get("/codes/rotate", response_model=CodeOut | None)
-def rotate_code(db: Session = Depends(get_db)):
-    return choose_fair_code(db)
+def rotate_code(x_visitor_id: str | None = Header(default=None), db: Session = Depends(get_db)):
+    return choose_fair_code(db, visitor_hash(x_visitor_id))
 
 @router.get("/codes", response_model=list[CodeOut])
 def list_codes(db: Session = Depends(get_db)):
@@ -88,8 +88,15 @@ def report_code(code_id: int, payload: ReportCreate, x_visitor_id: str | None = 
     item = db.get(Code, code_id)
     if not item or item.status != "active":
         raise HTTPException(404, "Active code not found.")
+    visitor_key = visitor_hash(x_visitor_id)
+    if visitor_key and db.scalar(select(CodeEvent.id).where(
+        CodeEvent.code_id == code_id,
+        CodeEvent.event_type == "report",
+        CodeEvent.visitor_key == visitor_key
+    )):
+        raise HTTPException(409, "You have already reported this code.")
     db.add(Report(code_id=code_id, reason=payload.reason.strip()))
     item.report_count += 1
-    db.add(CodeEvent(code_id=code_id, event_type="report"))
+    db.add(CodeEvent(code_id=code_id, event_type="report", visitor_key=visitor_key))
     db.commit()
     return EventOut(ok=True, message="Report submitted for review.")
