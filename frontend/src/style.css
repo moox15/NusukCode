@@ -16,3 +16,21 @@ h1{font-size:clamp(48px,8vw,82px);line-height:.99;letter-spacing:-4px;margin:28p
 
 .report-card{margin:12px auto 0;padding:17px 20px;background:#fbfaf4;border:1px solid #e7e5d8;border-radius:15px;text-align:left}.report-copy{display:flex;align-items:center;gap:10px;color:#8a725f}.report-copy div{display:flex;flex-direction:column;gap:4px}.report-copy strong{font-size:12px;color:#555844}.report-copy span{font-size:11px;color:#929282}.report-controls{display:flex;gap:8px;margin-top:13px}.report-controls select{flex:1;min-width:0;border:1px solid #e1dfd2;background:#fffef9;border-radius:9px;padding:10px;font:12px 'DM Sans';color:#555844}.report-button{border:1px solid #e6d8cf;background:#f5e9e4;color:#925e4e;border-radius:9px;padding:10px 13px;font:600 11px 'DM Sans';cursor:pointer}.report-button:disabled{opacity:.45;cursor:not-allowed}.report-message{margin:10px 0 0;font-size:11px;color:#667146;line-height:1.5}
 @media(max-width:600px){.report-card{padding:15px}.report-controls{flex-direction:column}.report-button{padding:12px}}
+
+/* Arabic RTL and public code directory */
+:root{font-family:Tahoma,Arial,sans-serif}
+.page[dir="rtl"]{direction:rtl}
+.page[dir="rtl"] .hero,.page[dir="rtl"] .admin-shell{text-align:center}
+.page[dir="rtl"] .submit-card,.page[dir="rtl"] .report-card,.page[dir="rtl"] .code-card{text-align:right}
+.page[dir="rtl"] .submit-card textarea{direction:ltr;text-align:left;font-family:Arial,sans-serif}
+.page[dir="rtl"] .code-value,.page[dir="rtl"] .public-code strong{direction:ltr;unicode-bidi:embed}
+.page[dir="rtl"] .nav,.page[dir="rtl"] .admin-heading,.page[dir="rtl"] .section-title{direction:rtl}
+.page[dir="rtl"] .nav-switch,.page[dir="rtl"] button{font-family:Tahoma,Arial,sans-serif}
+.public-list-title{margin:36px 0 14px;text-align:right}
+.public-codes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.public-code{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:15px 16px;background:#fffef9;border:1px solid #e7e5d8;border-radius:14px;text-align:right}
+.public-code>div{display:flex;flex-direction:column;gap:7px;min-width:0}
+.public-code strong{font-family:monospace;font-size:17px;color:#343b28;letter-spacing:1px}
+.public-code small{font-size:11px;color:#858775}
+.public-code button{display:flex;align-items:center;gap:6px;border:0;border-radius:9px;padding:10px 13px;cursor:pointer;white-space:nowrap}
+@media(max-width:600px){.public-codes{grid-template-columns:1fr}.public-code{padding:13px}.public-code strong{font-size:15px}}
