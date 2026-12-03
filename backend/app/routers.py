@@ -1,4 +1,5 @@
 import hashlib
+import re
 from fastapi import APIRouter, Depends, Header, HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -6,12 +7,15 @@ from .database import get_db
 from .models import Code, CodeEvent, Report
 from .schemas import CodeCreate, CodeOut, CodeBulkCreate, CodeBulkResult, EventOut, ReportCreate
 from .services import choose_fair_code, normalize_code, validate_code
-import re
 
 router = APIRouter(prefix="/api/v1", tags=["codes"])
 
 def visitor_hash(value: str | None) -> str | None:
-    return hashlib.sha256(value.encode()).hexdigest() if value else None
+    if value is None:
+        return None
+    if len(value) > 128 or not re.fullmatch(r"[A-Za-z0-9._:-]{8,128}", value):
+        raise HTTPException(400, "Invalid visitor identifier.")
+    return hashlib.sha256(value.encode()).hexdigest()
 
 @router.get("/codes/rotate", response_model=CodeOut | None)
 def rotate_code(x_visitor_id: str | None = Header(default=None), db: Session = Depends(get_db)):
@@ -39,7 +43,9 @@ def submit_code(payload: CodeCreate, db: Session = Depends(get_db)):
 @router.post("/codes/bulk", response_model=CodeBulkResult, status_code=status.HTTP_201_CREATED)
 def submit_codes_bulk(payload: CodeBulkCreate, db: Session = Depends(get_db)):
     # Extract exact NG-XXXXXXXX tokens from pasted messages or lists.
-    matches = re.findall(r"(?i)NG-[A-Z0-9]+", payload.text)
+    matches = re.findall(r"(?i)(?<![A-Z0-9])NG-[A-Z0-9]+(?![A-Z0-9])", payload.text)
+    if len(matches) > 50:
+        raise HTTPException(422, "A maximum of 50 codes can be submitted at once.")
     unique: dict[str, str] = {}
     invalid = 0
     duplicates = 0
