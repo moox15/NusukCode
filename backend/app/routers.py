@@ -83,7 +83,7 @@ def record_copy(code_id: int, x_visitor_id: str | None = Header(default=None), d
     return EventOut(ok=True, message="Copy event recorded; redemption is not confirmed.")
 
 @router.post("/codes/{code_id}/reports", response_model=EventOut, status_code=201)
-def report_code(code_id: int, payload: ReportCreate, db: Session = Depends(get_db)):
+def report_code(code_id: int, payload: ReportCreate, x_visitor_id: str | None = Header(default=None), db: Session = Depends(get_db)):
     item = db.get(Code, code_id)
     if not item or item.status != "active":
         raise HTTPException(404, "Active code not found.")
