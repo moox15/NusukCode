@@ -76,3 +76,18 @@ Before public launch, add authenticated admin moderation, rate limiting and abus
 ## License
 
 MIT
+
+
+## Admin API (v0.2)
+
+Admin endpoints require an HTTP Bearer token matching the `ADMIN_API_KEY` environment variable. Configure a long random secret in your local or hosting environment; do not commit the real secret.
+
+| Method | Endpoint | Purpose |
+|---|---|---|
+| GET | `/api/v1/admin/stats` | Admin overview metrics |
+| GET | `/api/v1/admin/codes/pending` | List pending submissions |
+| PATCH | `/api/v1/admin/codes/{id}/status` | Approve, reject, or disable a code |
+| GET | `/api/v1/admin/reports` | List open reports |
+| PATCH | `/api/v1/admin/reports/{id}/status` | Mark a report reviewed or dismissed |
+
+For local use, copy `.env.example` to `.env` in the backend working directory (or export the variables in your shell), then replace the placeholder `ADMIN_API_KEY` with a strong secret. The current admin authentication is a single shared bearer secret intended for the MVP; add individual admin accounts, password hashing, audit logs, and key rotation before a wider production launch.
