@@ -1,12 +1,9 @@
 import os
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from .database import Base, engine
 from .routers import router
 from .admin import router as admin_router
 from .rate_limit import RateLimitMiddleware
-
-Base.metadata.create_all(bind=engine)
 app = FastAPI(title="NusukCode API", version="0.3.0", description="Community NG code platform API")
 app.add_middleware(RateLimitMiddleware)
 origins = [v.strip() for v in os.getenv("CORS_ORIGINS", "http://localhost:5173").split(",") if v.strip()]
