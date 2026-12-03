@@ -28,6 +28,8 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
         self._lock = threading.Lock()
         self._redis: Redis | None = None
         redis_url = os.getenv("REDIS_URL", "").strip()
+        if os.getenv("APP_ENV", "development").lower() == "production" and not redis_url:
+            raise RuntimeError("REDIS_URL is required when APP_ENV=production.")
         if redis_url:
             self._redis = Redis.from_url(redis_url, decode_responses=True)
 
