@@ -3,7 +3,8 @@
   "services": {
     "backend": {
       "root": "backend",
-      "framework": "fastapi"
+      "framework": "fastapi",
+      "buildCommand": "alembic upgrade head"
     },
     "frontend": {
       "root": "frontend",
