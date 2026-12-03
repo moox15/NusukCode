@@ -1,7 +1,7 @@
-from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 
 from app.database import get_db
-from app.models import Code, CodeEvent, Report
+from app.models import Code, CodeEvent
 
 
 def add_code(client, code: str, status: str = "active") -> int:
@@ -100,3 +100,33 @@ def test_admin_can_approve_pending_code(client, admin_headers):
     )
     assert approved.status_code == 200
     assert approved.json()["status"] == "active"
+
+
+def test_database_prevents_duplicate_report_events_for_visitor(client):
+    code_id = add_code(client, "NG-EEEE5555")
+    generator = client.app.dependency_overrides[get_db]()
+    db = next(generator)
+    try:
+        db.add_all([
+            CodeEvent(code_id=code_id, event_type="report", visitor_key="visitor-report-unique-0001"),
+            CodeEvent(code_id=code_id, event_type="report", visitor_key="visitor-report-unique-0001"),
+        ])
+        try:
+            db.commit()
+            assert False, "Expected the database unique index to reject duplicate report events."
+        except IntegrityError:
+            db.rollback()
+    finally:
+        try:
+            next(generator)
+        except StopIteration:
+            pass
+
+
+def test_admin_rejects_weak_configured_secret(client, monkeypatch):
+    monkeypatch.setenv("ADMIN_API_KEY", "too-short")
+    response = client.get(
+        "/api/v1/admin/stats",
+        headers={"Authorization": "Bearer too-short"},
+    )
+    assert response.status_code == 503
