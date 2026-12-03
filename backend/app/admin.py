@@ -1,11 +1,11 @@
 import os
 import secrets
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 from .database import get_db
-from .models import Code, Report
+from .models import AdminAuditLog, Code, Report
 from .schemas import AdminCodeStatus, AdminReportStatus, CodeOut
 
 router = APIRouter(prefix="/api/v1/admin", tags=["admin"])
@@ -42,11 +42,13 @@ def pending_codes(db: Session = Depends(get_db)):
 
 
 @router.patch("/codes/{code_id}/status", dependencies=[Depends(require_admin)])
-def set_code_status(code_id: int, payload: AdminCodeStatus, db: Session = Depends(get_db)):
+def set_code_status(code_id: int, payload: AdminCodeStatus, request: Request, db: Session = Depends(get_db)):
     item = db.get(Code, code_id)
     if item is None:
         raise HTTPException(status_code=404, detail="Code not found.")
+    old_status = item.status
     item.status = payload.status
+    db.add(AdminAuditLog(action="code.status_changed", target_type="code", target_id=item.id, old_value=old_status, new_value=item.status, client_ip=request.client.host if request.client else None))
     db.commit()
     return {"ok": True, "id": item.id, "status": item.status}
 
@@ -65,10 +67,36 @@ def list_reports(db: Session = Depends(get_db)):
 
 
 @router.patch("/reports/{report_id}/status", dependencies=[Depends(require_admin)])
-def set_report_status(report_id: int, payload: AdminReportStatus, db: Session = Depends(get_db)):
+def set_report_status(report_id: int, payload: AdminReportStatus, request: Request, db: Session = Depends(get_db)):
     item = db.get(Report, report_id)
     if item is None:
         raise HTTPException(status_code=404, detail="Report not found.")
+    old_status = item.status
     item.status = payload.status
+    db.add(AdminAuditLog(action="report.status_changed", target_type="report", target_id=item.id, old_value=old_status, new_value=item.status, client_ip=request.client.host if request.client else None))
     db.commit()
     return {"ok": True, "id": item.id, "status": item.status}
+
+
+
+@router.get("/audit-logs", dependencies=[Depends(require_admin)])
+def list_audit_logs(
+    limit: int = Query(default=100, ge=1, le=200),
+    db: Session = Depends(get_db),
+):
+    rows = db.scalars(
+        select(AdminAuditLog).order_by(AdminAuditLog.created_at.desc()).limit(limit)
+    ).all()
+    return [
+        {
+            "id": row.id,
+            "action": row.action,
+            "target_type": row.target_type,
+            "target_id": row.target_id,
+            "old_value": row.old_value,
+            "new_value": row.new_value,
+            "client_ip": row.client_ip,
+            "created_at": row.created_at,
+        }
+        for row in rows
+    ]
