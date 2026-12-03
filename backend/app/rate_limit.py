@@ -3,6 +3,7 @@ import threading
 import time
 import uuid
 from collections import defaultdict, deque
+from ipaddress import ip_address
 
 from redis.asyncio import Redis
 from starlette.middleware.base import BaseHTTPMiddleware
@@ -20,7 +21,7 @@ async def close_redis_client() -> None:
 
 
 class RateLimitMiddleware(BaseHTTPMiddleware):
-    """Use Redis for shared limits when configured; local memory is for development only."""
+    """Use shared Redis limits and the visitor IP forwarded by the hosting proxy."""
 
     def __init__(self, app):
         super().__init__(app)
@@ -32,17 +33,33 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
         self._redis = _shared_redis
 
     @staticmethod
+    def _client_ip(request: Request) -> str:
+        # Vercel supplies the original visitor address in x-real-ip.
+        candidates = [
+            request.headers.get("x-real-ip", ""),
+            request.headers.get("x-forwarded-for", "").split(",")[0].strip(),
+            request.client.host if request.client else "",
+        ]
+        for candidate in candidates:
+            try:
+                return str(ip_address(candidate.strip()))
+            except ValueError:
+                continue
+        return "unknown"
+
+    @staticmethod
     def _policy(method: str, path: str) -> tuple[int, int, str] | None:
+        # Limits are per visitor IP, not per Vercel function/proxy instance.
         if method == "GET" and path == "/api/v1/codes/rotate":
-            return (60, 60, "rotate")
+            return (120, 60, "rotate")
         if method == "POST" and path == "/api/v1/codes":
-            return (5, 3600, "submit")
+            return (20, 3600, "submit")
         if method == "POST" and path == "/api/v1/codes/bulk":
-            return (3, 3600, "bulk-submit")
+            return (10, 3600, "bulk-submit")
         if method == "POST" and path.endswith("/reports") and path.startswith("/api/v1/codes/"):
-            return (5, 3600, "report")
+            return (10, 3600, "report")
         if method == "POST" and path.endswith("/copy") and path.startswith("/api/v1/codes/"):
-            return (60, 60, "copy")
+            return (120, 60, "copy")
         if path.startswith("/api/v1/admin"):
             return (60, 60, "admin")
         return None
@@ -97,7 +114,7 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
             return await call_next(request)
 
         limit, window_seconds, bucket = policy
-        client_ip = request.client.host if request.client else "unknown"
+        client_ip = self._client_ip(request)
         if self._redis is not None:
             key = f"nusukcode:ratelimit:{bucket}:{client_ip}"
             try:
@@ -105,7 +122,7 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
             except Exception:
                 return JSONResponse(
                     status_code=503,
-                    content={"detail": "Rate limiting service is temporarily unavailable."},
+                    content={"detail": "Service temporarily unavailable. Please try again shortly."},
                 )
         else:
             allowed, retry_after = self._allow_local((client_ip, bucket), limit, window_seconds)
@@ -113,7 +130,7 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
         if not allowed:
             return JSONResponse(
                 status_code=429,
-                content={"detail": "Too many requests. Please try again later."},
+                content={"detail": "You've reached the request limit. Please try again later."},
                 headers={"Retry-After": str(retry_after)},
             )
         return await call_next(request)
