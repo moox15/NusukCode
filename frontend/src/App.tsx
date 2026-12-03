@@ -4,7 +4,7 @@ import { ArrowRight, Copy, ShieldCheck, Sparkles, LayoutDashboard, LogOut, Refre
 type Code = { id: number; code: string; shown_count: number; copy_count: number; report_count?: number; status?: string; created_at?: string };
 type Report = { id: number; code_id: number; code: string; reason: string; status: string; created_at: string };
 type Stats = { total_codes: number; pending_codes: number; active_codes: number; rejected_codes: number; open_reports: number; total_copies: number; total_views: number };
-const API = import.meta.env.VITE_API_URL || "http://127.0.0.1:8000/api/v1";
+const API = import.meta.env.VITE_API_URL || "/api/v1";
 let fallbackVisitorId = "";
 function getVisitorId() {
   try {
