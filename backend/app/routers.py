@@ -4,8 +4,8 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 from .database import get_db
 from .models import Code, CodeEvent, Report
-from .schemas import CodeCreate, CodeOut, EventOut, ReportCreate
-from .services import choose_fair_code, normalize_code, validate_code
+from .schemas import CodeCreate, CodeOut, CodeBulkCreate, CodeBulkResult, EventOut, ReportCreate
+from .services import choose_fair_code, normalize_code, validate_code\nimport re
 
 router = APIRouter(prefix="/api/v1", tags=["codes"])
 
@@ -33,6 +33,42 @@ def submit_code(payload: CodeCreate, db: Session = Depends(get_db)):
     db.commit()
     db.refresh(item)
     return item
+
+
+@router.post("/codes/bulk", response_model=CodeBulkResult, status_code=status.HTTP_201_CREATED)
+def submit_codes_bulk(payload: CodeBulkCreate, db: Session = Depends(get_db)):
+    # Extract exact NG-XXXXXXXX tokens from pasted messages or lists.
+    matches = re.findall(r"(?i)NG-[A-Z0-9]{8}", payload.text)
+    unique: dict[str, str] = {}
+    invalid = 0
+    for raw in matches:
+        normalized = normalize_code(raw)
+        if validate_code(raw):
+            unique.setdefault(normalized, raw.upper())
+        else:
+            invalid += 1
+
+    submitted: list[Code] = []
+    duplicates = 0
+    for normalized, raw in unique.items():
+        exists = db.scalar(select(Code.id).where(Code.normalized_code == normalized))
+        if exists:
+            duplicates += 1
+            continue
+        item = Code(code=raw, normalized_code=normalized, owner_label=payload.owner_label, status="pending")
+        db.add(item)
+        submitted.append(item)
+
+    db.commit()
+    for item in submitted:
+        db.refresh(item)
+    return CodeBulkResult(
+        found=len(matches),
+        accepted=len(submitted),
+        duplicates=duplicates,
+        invalid=invalid,
+        submitted=submitted,
+    )
 
 @router.post("/codes/{code_id}/copy", response_model=EventOut)
 def record_copy(code_id: int, x_visitor_id: str | None = Header(default=None), db: Session = Depends(get_db)):
