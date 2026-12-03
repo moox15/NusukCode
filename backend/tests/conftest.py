@@ -1,5 +1,3 @@
-import os
-
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
@@ -12,7 +10,7 @@ from app.main import app
 
 @pytest.fixture()
 def client(monkeypatch):
-    monkeypatch.setenv("ADMIN_API_KEY", "test-admin-secret")
+    monkeypatch.setenv("ADMIN_API_KEY", "test-admin-secret-long-enough-123456789")
     engine = create_engine(
         "sqlite://",
         connect_args={"check_same_thread": False},
