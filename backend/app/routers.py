@@ -41,15 +41,17 @@ def submit_codes_bulk(payload: CodeBulkCreate, db: Session = Depends(get_db)):
     matches = re.findall(r"(?i)NG-[A-Z0-9]+", payload.text)
     unique: dict[str, str] = {}
     invalid = 0
+    duplicates = 0
     for raw in matches:
         normalized = normalize_code(raw)
-        if validate_code(raw):
-            unique.setdefault(normalized, raw.upper())
-        else:
+        if not validate_code(raw):
             invalid += 1
+        elif normalized in unique:
+            duplicates += 1
+        else:
+            unique[normalized] = raw.upper()
 
     submitted: list[Code] = []
-    duplicates = 0
     for normalized, raw in unique.items():
         exists = db.scalar(select(Code.id).where(Code.normalized_code == normalized))
         if exists:
