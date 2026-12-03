@@ -10,7 +10,7 @@ from starlette.requests import Request
 from starlette.responses import JSONResponse
 
 
-class RateLimitMiddleware(BaseHTTPMiddleware):
+_redis_url = os.getenv("REDIS_URL", "").strip()\n_shared_redis: Redis | None = Redis.from_url(_redis_url, decode_responses=True) if _redis_url else None\n\n\nasync def close_redis_client() -> None:\n    if _shared_redis is not None:\n        await _shared_redis.aclose()\n\n\nclass RateLimitMiddleware(BaseHTTPMiddleware):
     """Use Redis for shared limits when configured; local memory is for development only."""
 
     def __init__(self, app):
