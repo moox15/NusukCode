@@ -35,3 +35,13 @@ def test_rate_limiter_returns_429_and_retry_after_header():
     assert [response.status_code for response in responses] == [200, 200, 200, 429]
     assert int(responses[-1].headers["Retry-After"]) > 0
     assert responses[-1].json()["detail"] == "Too many requests. Please try again later."
+
+
+
+def test_production_requires_redis_configuration(monkeypatch):
+    monkeypatch.setenv("APP_ENV", "production")
+    monkeypatch.delenv("REDIS_URL", raising=False)
+    import pytest
+
+    with pytest.raises(RuntimeError, match="REDIS_URL is required"):
+        RateLimitMiddleware(Starlette())
