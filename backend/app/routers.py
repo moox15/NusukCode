@@ -1,0 +1,56 @@
+import hashlib
+from fastapi import APIRouter, Depends, Header, HTTPException, status
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+from .database import get_db
+from .models import Code, CodeEvent, Report
+from .schemas import CodeCreate, CodeOut, EventOut, ReportCreate
+from .services import choose_fair_code, normalize_code, validate_code
+
+router = APIRouter(prefix="/api/v1", tags=["codes"])
+
+def visitor_hash(value: str | None) -> str | None:
+    return hashlib.sha256(value.encode()).hexdigest() if value else None
+
+@router.get("/codes/rotate", response_model=CodeOut | None)
+def rotate_code(db: Session = Depends(get_db)):
+    return choose_fair_code(db)
+
+@router.get("/codes", response_model=list[CodeOut])
+def list_codes(db: Session = Depends(get_db)):
+    return list(db.scalars(select(Code).where(Code.status == "active").order_by(Code.created_at.desc()).limit(100)).all())
+
+@router.post("/codes", response_model=CodeOut, status_code=status.HTTP_201_CREATED)
+def submit_code(payload: CodeCreate, db: Session = Depends(get_db)):
+    value = payload.code.strip()
+    if not validate_code(value):
+        raise HTTPException(422, "Invalid code format. Expected NG- followed by 8 letters or digits.")
+    normalized = normalize_code(value)
+    if db.scalar(select(Code).where(Code.normalized_code == normalized)):
+        raise HTTPException(409, "This code has already been submitted.")
+    item = Code(code=value, normalized_code=normalized, owner_label=payload.owner_label, status="pending")
+    db.add(item)
+    db.commit()
+    db.refresh(item)
+    return item
+
+@router.post("/codes/{code_id}/copy", response_model=EventOut)
+def record_copy(code_id: int, x_visitor_id: str | None = Header(default=None), db: Session = Depends(get_db)):
+    item = db.get(Code, code_id)
+    if not item or item.status != "active":
+        raise HTTPException(404, "Active code not found.")
+    item.copy_count += 1
+    db.add(CodeEvent(code_id=code_id, event_type="copy", visitor_key=visitor_hash(x_visitor_id)))
+    db.commit()
+    return EventOut(ok=True, message="Copy event recorded; redemption is not confirmed.")
+
+@router.post("/codes/{code_id}/reports", response_model=EventOut, status_code=201)
+def report_code(code_id: int, payload: ReportCreate, db: Session = Depends(get_db)):
+    item = db.get(Code, code_id)
+    if not item or item.status != "active":
+        raise HTTPException(404, "Active code not found.")
+    db.add(Report(code_id=code_id, reason=payload.reason.strip()))
+    item.report_count += 1
+    db.add(CodeEvent(code_id=code_id, event_type="report"))
+    db.commit()
+    return EventOut(ok=True, message="Report submitted for review.")
