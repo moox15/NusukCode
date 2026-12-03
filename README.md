@@ -74,13 +74,17 @@ python seed_owner_code.py
 
 It inserts the code as `pending`, not as a live/approved code.
 
-## Production checklist
+## Production deployment
 
-The MVP now includes per-IP in-memory rate limits: rotation 60/minute, single submissions 5/hour, bulk submissions 3/hour, reports 5/hour, copy events 60/minute, and admin endpoints 60/minute. The bulk endpoint accepts at most 50 extracted codes per request, and visitor identifiers are format-checked before hashing.
+A Render Blueprint is included in `render.yaml`. It defines the API (Docker) and frontend (static site), wires the frontend API URL and CORS origin, and generates a strong `ADMIN_API_KEY`.
 
-These limits are process-local and reset when the API restarts. They are suitable as a first MVP guard, not a substitute for a shared Redis-backed limiter in multi-worker or multi-instance production. Before public launch, add Redis-backed limits, CAPTCHA or risk-based challenges, visitor-history opt-out controls, production PostgreSQL credentials, monitoring, and deployment configuration. Alembic migrations and an initial automated API test suite are included, but must be run and verified in your environment. Do not expose database or admin operations without authentication.
+Before creating the Blueprint in Render, prepare managed PostgreSQL and Redis connection URLs. Add them as the prompted `DATABASE_URL` and `REDIS_URL` secrets; neither value belongs in Git. PostgreSQL URLs in either `postgres://` or `postgresql://` form are normalized to the installed psycopg 3 driver. Use a Redis URL beginning with `redis://` or `rediss://`.
 
-## Production infrastructure\n\n- Redis: set `REDIS_URL` (for example `redis://localhost:6379/0`) to enable shared rate limits. Keep Redis private and use TLS/authentication with a managed Redis service in production.\n- PostgreSQL: set `DATABASE_URL` to the production PostgreSQL DSN and apply migrations before starting the API. GitHub Actions validates migrations against both SQLite and PostgreSQL 16.\n- Admin audit: code/report status changes are recorded in `admin_audit_logs`; protect audit access with the same admin bearer authentication.\n\n## Database migrations
+The API runs Alembic migrations before starting Uvicorn. The health check is `/health`. The frontend build receives `VITE_API_URL` from the API service URL. Review the selected Render plans and the managed database/cache providers' pricing, region, backup, and retention policies before provisioning. Render's free web service plan may spin down when idle; use an always-on plan for a production service with predictable availability.
+
+The production limiter requires Redis. If Redis is configured but unavailable, protected requests fail closed with HTTP 503. Local development without `REDIS_URL` continues to use the in-memory limiter.
+
+## Database migrations
 
 Apply the schema from the backend directory:
 
@@ -117,4 +121,4 @@ Admin endpoints require an HTTP Bearer token matching the `ADMIN_API_KEY` enviro
 | GET | `/api/v1/admin/reports` | List open reports |
 | PATCH | `/api/v1/admin/reports/{id}/status` | Mark a report reviewed or dismissed |
 
-For local use, copy `.env.example` to `.env` in the backend working directory (or export the variables in your shell), then replace the placeholder `ADMIN_API_KEY` with a unique random secret of at least 32 characters. The current admin authentication is a single shared bearer secret intended for the MVP; add individual admin accounts, password hashing, audit logs, and key rotation before a wider production launch.
+For local use, copy `.env.example` to `.env` in the backend working directory (or export the variables in your shell), then replace the placeholder `ADMIN_API_KEY` with a unique random secret of at least 32 characters. The current admin authentication is a single shared bearer secret intended for the MVP; add individual admin accounts, password hashing, and key rotation before a wider production launch. Code and report status changes are recorded in the admin audit log.
