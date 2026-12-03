@@ -22,7 +22,7 @@ app.include_router(admin_router)
 
 @app.get("/")
 def root():
-    return {"app": "NusukCode API", "status": "ok", "version": "0.2.0"}
+    return {"app": "NusukCode API", "status": "ok", "version": "0.3.0"}
 
 @app.get("/health")
 def health():
