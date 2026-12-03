@@ -17,7 +17,7 @@ services:
       - key: ADMIN_API_KEY
         generateValue: true
       - key: CORS_ORIGINS
-        value: ${nusukcode-frontend.url}
+        sync: false
 
   - type: web
     name: nusukcode-frontend
@@ -31,4 +31,4 @@ services:
         - render.yaml
     envVars:
       - key: VITE_API_URL
-        value: ${nusukcode-api.url}/api/v1
+        sync: false
