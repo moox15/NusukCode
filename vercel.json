@@ -4,7 +4,7 @@
     "backend": {
       "root": "backend",
       "framework": "fastapi",
-      "buildCommand": "alembic upgrade head"
+      "buildCommand": "alembic upgrade head && python seed_owner_code.py"
     },
     "frontend": {
       "root": "frontend",
