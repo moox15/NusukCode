@@ -88,7 +88,7 @@ Apply the schema from the backend directory:
 alembic upgrade head
 ```
 
-After changing SQLAlchemy models, generate a migration with `alembic revision --autogenerate -m "describe change"` and review it before applying. Set `DATABASE_URL` to target PostgreSQL or another supported SQLAlchemy database. The application no longer creates tables automatically at startup.
+After changing SQLAlchemy models, generate a migration with `alembic revision --autogenerate -m "describe change"` and review it before applying. Set `DATABASE_URL` to `postgresql+psycopg://USER:PASSWORD@HOST:5432/DBNAME` to use PostgreSQL; the `psycopg` driver is included. Keep credentials in the hosting provider's environment settings, never in Git. The application no longer creates tables automatically at startup.
 
 ## Automated tests
 
@@ -98,7 +98,7 @@ From the backend directory, install requirements and run:
 pytest
 ```
 
-The initial suite covers code submission and duplicates, bulk extraction and limits, visitor-aware rotation, visitor ID validation, report deduplication, and admin authentication/approval. Tests use an isolated in-memory SQLite database. They are committed but have not yet been executed in this environment.
+The suite covers code submission and duplicates, bulk extraction and limits, visitor-aware rotation, visitor ID validation, report deduplication (including the database unique index), and admin authentication/approval/secret strength. Tests use an isolated in-memory SQLite database and run in GitHub Actions on pushes and pull requests.
 
 ## License
 
@@ -107,7 +107,7 @@ MIT
 
 ## Admin API (v0.2)
 
-Admin endpoints require an HTTP Bearer token matching the `ADMIN_API_KEY` environment variable. Configure a long random secret in your local or hosting environment; do not commit the real secret.
+Admin endpoints require an HTTP Bearer token matching the `ADMIN_API_KEY` environment variable. Configure a unique cryptographically random secret of at least 32 characters in your local or hosting environment; shorter values are rejected with HTTP 503. Do not commit the real secret.
 
 | Method | Endpoint | Purpose |
 |---|---|---|
@@ -117,4 +117,4 @@ Admin endpoints require an HTTP Bearer token matching the `ADMIN_API_KEY` enviro
 | GET | `/api/v1/admin/reports` | List open reports |
 | PATCH | `/api/v1/admin/reports/{id}/status` | Mark a report reviewed or dismissed |
 
-For local use, copy `.env.example` to `.env` in the backend working directory (or export the variables in your shell), then replace the placeholder `ADMIN_API_KEY` with a strong secret. The current admin authentication is a single shared bearer secret intended for the MVP; add individual admin accounts, password hashing, audit logs, and key rotation before a wider production launch.
+For local use, copy `.env.example` to `.env` in the backend working directory (or export the variables in your shell), then replace the placeholder `ADMIN_API_KEY` with a unique random secret of at least 32 characters. The current admin authentication is a single shared bearer secret intended for the MVP; add individual admin accounts, password hashing, audit logs, and key rotation before a wider production launch.
