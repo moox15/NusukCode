@@ -130,3 +130,25 @@ def test_admin_rejects_weak_configured_secret(client, monkeypatch):
         headers={"Authorization": "Bearer too-short"},
     )
     assert response.status_code == 503
+
+
+def test_admin_status_changes_are_audited(client, admin_headers):
+    submitted = client.post("/api/v1/codes", json={"code": "NG-FFFF6666"})
+    code_id = submitted.json()["id"]
+
+    changed = client.patch(
+        f"/api/v1/admin/codes/{code_id}/status",
+        json={"status": "active"},
+        headers=admin_headers,
+    )
+    assert changed.status_code == 200
+
+    logs = client.get("/api/v1/admin/audit-logs", headers=admin_headers)
+    assert logs.status_code == 200
+    assert any(
+        row["action"] == "code.status_changed"
+        and row["target_id"] == code_id
+        and row["old_value"] == "pending"
+        and row["new_value"] == "active"
+        for row in logs.json()
+    )
