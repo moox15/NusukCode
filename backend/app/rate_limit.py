@@ -1,22 +1,26 @@
+import os
 import threading
 import time
+import uuid
 from collections import defaultdict, deque
 
+from redis.asyncio import Redis
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.requests import Request
 from starlette.responses import JSONResponse
 
 
 class RateLimitMiddleware(BaseHTTPMiddleware):
-    """
-    Lightweight per-process limiter for the MVP.
-    Use a shared Redis-backed limiter before running multiple workers/instances.
-    """
+    """Use Redis for shared limits when configured; local memory is for development only."""
 
     def __init__(self, app):
         super().__init__(app)
         self._hits: dict[tuple[str, str], deque[float]] = defaultdict(deque)
         self._lock = threading.Lock()
+        self._redis: Redis | None = None
+        redis_url = os.getenv("REDIS_URL", "").strip()
+        if redis_url:
+            self._redis = Redis.from_url(redis_url, decode_responses=True)
 
     @staticmethod
     def _policy(method: str, path: str) -> tuple[int, int, str] | None:
@@ -34,39 +38,77 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
             return (60, 60, "admin")
         return None
 
+    async def _allow_redis(self, key: str, limit: int, window_seconds: int) -> tuple[bool, int]:
+        now_ms = int(time.time() * 1000)
+        window_ms = window_seconds * 1000
+        member = f"{now_ms}:{uuid.uuid4().hex}"
+        script = """
+        local key = KEYS[1]
+        local now = tonumber(ARGV[1])
+        local window = tonumber(ARGV[2])
+        local max_hits = tonumber(ARGV[3])
+        local member = ARGV[4]
+        redis.call('ZREMRANGEBYSCORE', key, '-inf', now - window)
+        local count = redis.call('ZCARD', key)
+        if count >= max_hits then
+            local first = redis.call('ZRANGE', key, 0, 0, 'WITHSCORES')
+            local retry = math.max(1, math.ceil((tonumber(first[2]) + window - now) / 1000))
+            return {0, retry}
+        end
+        redis.call('ZADD', key, now, member)
+        redis.call('PEXPIRE', key, window)
+        return {1, 0}
+        """
+        result = await self._redis.eval(script, 1, key, now_ms, window_ms, limit, member)
+        return bool(int(result[0])), int(result[1])
+
+    def _allow_local(self, key: tuple[str, str], limit: int, window_seconds: int) -> tuple[bool, int]:
+        now = time.monotonic()
+        with self._lock:
+            hits = self._hits[key]
+            cutoff = now - window_seconds
+            while hits and hits[0] <= cutoff:
+                hits.popleft()
+            if len(hits) >= limit:
+                return False, max(1, int(window_seconds - (now - hits[0])))
+            hits.append(now)
+            if len(self._hits) > 5000:
+                stale_before = now - 3600
+                for old_key in list(self._hits.keys()):
+                    queue = self._hits[old_key]
+                    while queue and queue[0] <= stale_before:
+                        queue.popleft()
+                    if not queue:
+                        self._hits.pop(old_key, None)
+        return True, 0
+
     async def dispatch(self, request: Request, call_next):
         policy = self._policy(request.method, request.url.path)
         if policy is None:
             return await call_next(request)
 
         limit, window_seconds, bucket = policy
-        # Use the socket peer address. Do not trust arbitrary X-Forwarded-For headers.
         client_ip = request.client.host if request.client else "unknown"
-        bucket_key = (client_ip, bucket)
-        now = time.monotonic()
-
-        with self._lock:
-            hits = self._hits[bucket_key]
-            cutoff = now - window_seconds
-            while hits and hits[0] <= cutoff:
-                hits.popleft()
-            if len(hits) >= limit:
-                retry_after = max(1, int(window_seconds - (now - hits[0])))
+        if self._redis is not None:
+            key = f"nusukcode:ratelimit:{bucket}:{client_ip}"
+            try:
+                allowed, retry_after = await self._allow_redis(key, limit, window_seconds)
+            except Exception:
                 return JSONResponse(
-                    status_code=429,
-                    content={"detail": "Too many requests. Please try again later."},
-                    headers={"Retry-After": str(retry_after)},
+                    status_code=503,
+                    content={"detail": "Rate limiting service is temporarily unavailable."},
                 )
-            hits.append(now)
+        else:
+            allowed, retry_after = self._allow_local((client_ip, bucket), limit, window_seconds)
 
-            # Opportunistically discard idle buckets to keep memory bounded.
-            if len(self._hits) > 5000:
-                stale_before = now - 3600
-                for key in list(self._hits.keys()):
-                    queue = self._hits[key]
-                    while queue and queue[0] <= stale_before:
-                        queue.popleft()
-                    if not queue:
-                        self._hits.pop(key, None)
-
+        if not allowed:
+            return JSONResponse(
+                status_code=429,
+                content={"detail": "Too many requests. Please try again later."},
+                headers={"Retry-After": str(retry_after)},
+            )
         return await call_next(request)
+
+    async def close(self) -> None:
+        if self._redis is not None:
+            await self._redis.aclose()
