@@ -76,9 +76,9 @@ It inserts the code as `pending`, not as a live/approved code.
 
 ## Production deployment
 
-A Render Blueprint is included in `render.yaml`. It defines the API (Docker) and frontend (static site), wires the frontend API URL and CORS origin, and generates a strong `ADMIN_API_KEY`.
+A Render Blueprint is included in `render.yaml`. It defines the API (Docker) and frontend (static site), prompts for the API URL, frontend origin, PostgreSQL URL, and Redis URL, and generates a strong `ADMIN_API_KEY`.
 
-Before creating the Blueprint in Render, prepare managed PostgreSQL and Redis connection URLs. Add them as the prompted `DATABASE_URL` and `REDIS_URL` secrets; neither value belongs in Git. PostgreSQL URLs in either `postgres://` or `postgresql://` form are normalized to the installed psycopg 3 driver. Use a Redis URL beginning with `redis://` or `rediss://`.
+During Blueprint creation, supply the prompted values: `DATABASE_URL` (managed PostgreSQL URL), `REDIS_URL` (managed Redis URL), `CORS_ORIGINS` (the exact public frontend origin, e.g. `https://your-frontend.onrender.com`), and `VITE_API_URL` (the API base URL ending in `/api/v1`, e.g. `https://your-api.onrender.com/api/v1`). Render Blueprint files do not support variable interpolation, so the two public service URLs are intentionally entered explicitly. Neither secrets nor private connection strings belong in Git. PostgreSQL URLs in either `postgres://` or `postgresql://` form are normalized to the installed psycopg 3 driver. Use a Redis URL beginning with `redis://` or `rediss://`.
 
 The API runs Alembic migrations before starting Uvicorn. The health check is `/health`. The frontend build receives `VITE_API_URL` from the API service URL. Review the selected Render plans and the managed database/cache providers' pricing, region, backup, and retention policies before provisioning. Render's free web service plan may spin down when idle; use an always-on plan for a production service with predictable availability.
 
